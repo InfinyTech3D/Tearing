@@ -373,13 +373,13 @@ void TriangleCuttingController<DataTypes>::processSubdividers()
 
     for (auto ptA : m_pointsToAdd)
     {
-        _ancestors.push_back(ptA->m_ancestors);
-        _baryCoefs.push_back(ptA->m_coefs);
+        _ancestors.push_back(ptA->getAncestors());
+        _baryCoefs.push_back(ptA->getCoefs());
 
-        if (ptA->m_idClone != sofa::InvalidID)
+        if (ptA->getIdClone() != sofa::InvalidID)
         {
-            _ancestors.push_back(ptA->m_ancestors);
-            _baryCoefs.push_back(ptA->m_coefs);
+            _ancestors.push_back(ptA->getAncestors());
+            _baryCoefs.push_back(ptA->getCoefs());
         }
     }
 
@@ -467,7 +467,6 @@ void TriangleCuttingController<DataTypes>::processCut()
         std::cout << "triIds[i]: " << triIds[i] << std::endl;
         std::cout << "theTris[i]: " << theTris[i] << std::endl;
         std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
-        PTA->m_ancestorType = sofa::geometry::ElementType::TRIANGLE;
         m_pointsToAdd.push_back(PTA);
         nbrPoints++;
 
@@ -492,8 +491,7 @@ void TriangleCuttingController<DataTypes>::processCut()
         _coefs.push_back(1.0 - coords_list[i]);
 
         std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
-        PTA->m_ancestorType = sofa::geometry::ElementType::EDGE;
-        PTA->m_idClone = nbrPoints + 1;
+        PTA->updatePointIDForDuplication(true);
         m_pointsToAdd.push_back(PTA);
         nbrPoints = nbrPoints + 2;
 
@@ -539,11 +537,11 @@ void TriangleCuttingController<DataTypes>::processCut()
             Topology::Triangle newTri = TTAS[i]->m_triangle;
             for (unsigned int j = 0; j < PTAS.size(); ++j)
             {
-                if (PTAS[j]->m_ancestorType == sofa::geometry::ElementType::TRIANGLE)
+                if (PTAS[j]->getAncestorType() == sofa::geometry::ElementType::TRIANGLE)
                     continue;
 
-                Topology::PointID idNewPoint = PTAS[j]->m_idPoint;
-                cloneMap[idNewPoint] = PTAS[j]->m_idClone;
+                Topology::PointID idNewPoint = PTAS[j]->getIdPoint();
+                cloneMap[idNewPoint] = PTAS[j]->getIdClone();
                 for (unsigned int k = 0; k < 3; ++k)
                 {
                     if (newTri[k] == idNewPoint)

@@ -766,11 +766,11 @@ void BaseTearingEngine<DataTypes>::draw(const core::visual::VisualParams* vparam
                 for (auto ptA : m_fracturePath.pointsToAdd)
                 {
                     sofa::type::Vec3 vecG = sofa::type::Vec3(0.0, 0.0, 0.0);
-                    sofa::Size nbr = ptA->m_ancestors.size();
+                    sofa::Size nbr = ptA->getAncestors().size();
                     for (int i = 0; i < nbr; ++i)
                     {
 
-                        vecG += x[ptA->m_ancestors[i]] * ptA->m_coefs[i];
+                        vecG += x[ptA->getAncestors()[i]] * ptA->getCoefs()[i];
                     }
                     pointsPath.push_back(vecG);
                 }
