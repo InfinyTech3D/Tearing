@@ -43,6 +43,7 @@ TriangleCuttingController<DataTypes>::TriangleCuttingController()
     , d_cutPointB(initData(&d_cutPointB, Vec3(0.0, 0.0, 0.0), "cutPointB", "(default=[0, 0, 0])"))
     , d_cutDirection(initData(&d_cutDirection, Vec3(0.0, -1.0, 0.0), "cutDir", "(default=[0, -1, 0])"))
     , d_drawDebugCut(initData(&d_drawDebugCut, false, "drawDebugCut", "draw Debug Cut infos"))
+    , d_drawPathPointRadius(initData(&d_drawPathPointRadius, SReal(0.1), "drawPathPointRadius", "radius of the spheres drawn at the cut path points"))
     , d_snapThreshold(initData(&d_snapThreshold, SReal(1.0), "snapThreshold", "edge coefficient above which a path point snaps on a vertex, 1 for no snapping"))
     , d_snapThresholdBorder(initData(&d_snapThresholdBorder, SReal(1.0), "snapThresholdBorder", "same for the cut end points, 1 for no snapping"))
 {
@@ -451,6 +452,18 @@ void TriangleCuttingController<DataTypes>::processCut()
         return;
     }
 
+    // keep the path points for drawing
+    m_pointsToAdd = pointsToAdd;
+    m_pathPoints.clear();
+    sofa::helper::ReadAccessor<VecCoord> x = m_state->read(sofa::core::vec_id::read_access::position)->getValue();
+    for (const auto& pta : pointsToAdd)
+    {
+        Vec3 pos(0.0, 0.0, 0.0);
+        for (unsigned int i = 0; i < pta->getAncestors().size(); ++i)
+            pos += type::toVec3(x[pta->getAncestors()[i]]) * pta->getCoefs()[i];
+        m_pathPoints.push_back(pos);
+    }
+
     m_geometryAlgorithms->InciseAlongPath(ptA, ptB, triA, triB, pointsToAdd);
     m_topoModifier->notifyEndingEvent();
     msg_info() << "processCut: " << pointsToAdd.size() << " points on the path, " << m_topoContainer->getNbPoints() << " points and " << m_topoContainer->getNbTriangles() << " triangles after the cut.";
@@ -491,6 +504,7 @@ void TriangleCuttingController<DataTypes>::draw(const core::visual::VisualParams
 
     sofa::type::RGBAColor colorL = sofa::type::RGBAColor::red();
     vparams->drawTool()->drawLine(d_cutPointA.getValue(), d_cutPointB.getValue(), colorL);
+    vparams->drawTool()->drawSpheres(m_pathPoints, d_drawPathPointRadius.getValue(), sofa::type::RGBAColor::red());
 
     std::vector<Vec3> spheresUp, spheresDown;// , float radius, const type::RGBAColor& color
     std::vector<Vec3> pointsUp, pointsDown;

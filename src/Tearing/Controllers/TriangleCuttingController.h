@@ -91,6 +91,8 @@ public:
 
     /// Bool to draw cut plan and intersection
     Data <bool> d_drawDebugCut;
+    /// Radius of the spheres drawn at the cut path points
+    Data <SReal> d_drawPathPointRadius;
 
     /// Snapping thresholds given to computeIncisionPath, 1 for no snapping
     Data <SReal> d_snapThreshold;
@@ -107,6 +109,8 @@ protected:
 
     type::vector< TriangleSubdivider*> m_subviders;
     type::vector< std::shared_ptr<PointToAdd> > m_pointsToAdd;
+    /// Positions of the points of the last cut path, for drawing
+    std::vector<Vec3> m_pathPoints;
 };
 
 
