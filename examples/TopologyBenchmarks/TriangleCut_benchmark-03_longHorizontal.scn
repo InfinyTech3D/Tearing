@@ -1,0 +1,31 @@
+<?xml version="1.0" ?>
+<!-- TriangleCuttingController without snapping. horizontal cut across the whole plane: triangle 104 to 67, 14 edges crossed, 0 vertices on the path, 0 edges along the path. The cut is performed at the first time step. -->
+<Node name="root" dt="0.03" gravity="0 0 0">
+    <Node name="RequiredPlugins">
+        <RequiredPlugin pluginName="Sofa.Component.IO.Mesh"/> <!-- Needed to use components [MeshOBJLoader] -->
+        <RequiredPlugin pluginName="Sofa.Component.LinearSolver.Iterative"/> <!-- Needed to use components [CGLinearSolver] -->
+        <RequiredPlugin pluginName="Sofa.Component.Mass"/> <!-- Needed to use components [DiagonalMass] -->
+        <RequiredPlugin pluginName="Sofa.Component.IntegrationScheme.Backward"/> <!-- Needed to use components [EulerImplicitIntegrationScheme] -->
+        <RequiredPlugin pluginName="Sofa.Component.SolidMechanics.FEM.Elastic"/> <!-- Needed to use components [TriangularFEMForceField] -->
+        <RequiredPlugin pluginName="Sofa.Component.StateContainer"/> <!-- Needed to use components [MechanicalObject] -->
+        <RequiredPlugin pluginName="Sofa.Component.Topology.Container.Dynamic"/> <!-- Needed to use components [TriangleSetGeometryAlgorithms, TriangleSetTopologyContainer, TriangleSetTopologyModifier] -->
+        <RequiredPlugin pluginName="Sofa.Component.Visual"/> <!-- Needed to use components [VisualStyle] -->
+        <RequiredPlugin pluginName="Tearing"/> <!-- Needed to use components [TriangleCuttingController] -->
+    </Node>
+
+    <VisualStyle displayFlags="showVisual showWireFrame showBehaviorModels" />
+    <DefaultAnimationLoop />
+
+    <Node name="Plane">
+        <EulerImplicitIntegrationScheme name="odesolver" />
+        <CGLinearSolver name="linearSolver" iterations="40" tolerance="1.0e-9" threshold="1.0e-9" />
+        <MeshOBJLoader name="loader" filename="./mesh/plane_128_triangles.obj" scale3d="10 10 10" />
+        <MechanicalObject name="dofs" position="@loader.position" template="Vec3d" />
+        <TriangleSetTopologyContainer name="Ttopo" triangles="@loader.triangles" checkTopology="1" /> <!-- checkTopology reports invalid or duplicated triangles added by the cut -->
+        <TriangleSetTopologyModifier name="Modifier" />
+        <TriangleSetGeometryAlgorithms name="GeomAlgo" template="Vec3d" drawTriangles="1" showTriangleIndices="1" showIndicesScale="0.02" />
+        <DiagonalMass name="mass" massDensity="1.0" />
+        <TriangularFEMForceField name="FEM" method="large" poissonRatio="0.45" youngModulus="600" />
+        <TriangleCuttingController name="TriCtrl" triAID="104" triBID="67" performCut="1" drawDebugCut="1" drawPathPointRadius="0.3" printLog="1" />
+    </Node>
+</Node>
