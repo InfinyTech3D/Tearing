@@ -43,6 +43,8 @@ TriangleCuttingController<DataTypes>::TriangleCuttingController()
     , d_cutPointB(initData(&d_cutPointB, Vec3(0.0, 0.0, 0.0), "cutPointB", "(default=[0, 0, 0])"))
     , d_cutDirection(initData(&d_cutDirection, Vec3(0.0, -1.0, 0.0), "cutDir", "(default=[0, -1, 0])"))
     , d_drawDebugCut(initData(&d_drawDebugCut, false, "drawDebugCut", "draw Debug Cut infos"))
+    , d_snapThreshold(initData(&d_snapThreshold, SReal(1.0), "snapThreshold", "edge coefficient above which a path point snaps on a vertex, 1 for no snapping"))
+    , d_snapThresholdBorder(initData(&d_snapThresholdBorder, SReal(1.0), "snapThresholdBorder", "same for the cut end points, 1 for no snapping"))
 {
     this->f_listening.setValue(true);
 }
@@ -419,180 +421,39 @@ void TriangleCuttingController<DataTypes>::processSubdividers()
 template <class DataTypes>
 void TriangleCuttingController<DataTypes>::processCut()
 {
-    std::cout << "TriangleCuttingController::processCut()" << std::endl;
-   
-    auto nbrPoints = Topology::PointID(this->m_topoContainer->getNbPoints());
-    const auto& triangles = m_topoContainer->getTriangles();
-    const auto& edges = m_topoContainer->getEdges();
-    const auto& triAEdges = m_topoContainer->getTrianglesAroundEdgeArray();
+    if (m_topoContainer == nullptr || m_geometryAlgorithms == nullptr || m_state == nullptr)
+        return;
 
-    // Get triangle to subdivide information
-    type::fixed_array< Topology::TriangleID, 2> triIds = { d_triAID.getValue() , d_triBID.getValue() };
-    type::fixed_array< Topology::Triangle, 2> theTris = { triangles[triIds[0]], triangles[triIds[1]] };
-    
-    // Get points coordinates
-    sofa::helper::ReadAccessor<VecCoord> x = m_state->read(sofa::core::vec_id::read_access::position)->getValue();
-
-    const Coord pA = (x[theTris[0][0]] + x[theTris[0][1]] + x[theTris[0][2]]) / 3;
-    const Coord pB = (x[theTris[1][0]] + x[theTris[1][1]] + x[theTris[1][2]]) / 3;
-    Vec3 ptA = Vec3(pA[0], pA[1], pA[2]);
-    Vec3 ptB = Vec3(pB[0], pB[1], pB[2]);
-    d_cutPointA.setValue(ptA);
-    d_cutPointB.setValue(ptB);
-
-    sofa::type::vector< TriangleID > triangles_list;
-    sofa::type::vector< EdgeID > edges_list;
-    sofa::type::vector< Real > coords_list;
-    //m_geometryAlgorithms->computeIntersectedPointsList2(ptA, ptB, triIds[0], triIds[1], triangles_list, edges_list, coords_list);
-
-    std::map < TriangleID, std::vector<std::shared_ptr<PointToAdd>> > PTA_map;
-    // create map to store point to be added
-    //for (auto triId : triangles_list)
-    //{
-    //    auto tSplit = new TriangleToSplit(triId, triangles[triId]);
-    //    TTS_map[triId] = tSplit;
-    //}
-
-    // create points To add
-    for (unsigned int i = 0; i < 2; ++i)
+    const TriangleID triA = d_triAID.getValue();
+    const TriangleID triB = d_triBID.getValue();
+    const auto nbrTris = m_topoContainer->getNbTriangles();
+    if (triA >= nbrTris || triB >= nbrTris)
     {
-        type::vector<SReal> _coefs;
-        type::vector<Topology::PointID> _ancestors;
-
-        for (unsigned int j = 0; j < 3; ++j)
-        {
-            _ancestors.push_back(theTris[i][j]);
-            _coefs.push_back(0.3333);
-        }
-        std::cout << "triIds[i]: " << triIds[i] << std::endl;
-        std::cout << "theTris[i]: " << theTris[i] << std::endl;
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
-        m_pointsToAdd.push_back(PTA);
-        nbrPoints++;
-
-        std::vector<std::shared_ptr<PointToAdd> >& PTAs = PTA_map[triIds[i]];
-        //if (tSplit == nullptr) {
-        //    std::cout << "TTS_map not found" << std::endl;
-        //    return;
-        //}
-        PTAs.push_back(PTA);
-        //tSplit->m_points.push_back(PTA);
-    }
-    
-    for (unsigned int i = 0; i < edges_list.size(); ++i)
-    {
-        type::vector<SReal> _coefs;
-        type::vector<Topology::PointID> _ancestors;
-
-        const Topology::Edge& edge = edges[edges_list[i]];
-        _ancestors.push_back(edge[0]);
-        _ancestors.push_back(edge[1]);
-        _coefs.push_back(coords_list[i]);  // use them as weights if W == 1 -> point is on vertex.
-        _coefs.push_back(1.0 - coords_list[i]);
-
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
-        PTA->updatePointIDForDuplication(true);
-        m_pointsToAdd.push_back(PTA);
-        nbrPoints = nbrPoints + 2;
-
-        const auto& triAEdge = triAEdges[edges_list[i]];
-        for (auto triId : triAEdge)
-        {            
-            //TriangleToSplit* tSplit = TTS_map[triId];
-            //tSplit->m_points.push_back(PTA);
-            std::vector<std::shared_ptr<PointToAdd> >& PTAs = PTA_map[triId];
-            PTAs.push_back(PTA);
-        }
+        msg_error() << "processCut: triAID " << triA << " or triBID " << triB << " is out of the " << nbrTris << " triangles.";
+        return;
     }
 
-
-    for (unsigned int i = 0; i < triangles_list.size(); ++i)
+    // cut points default to the centers of triA and triB
+    Vec3 ptA = d_cutPointA.getValue();
+    Vec3 ptB = d_cutPointB.getValue();
+    if (ptA == ptB)
     {
-        TriangleID triId = triangles_list[i];
-        std::vector<std::shared_ptr<PointToAdd> >& PTAs = PTA_map[triId];
-        //TriangleToSplit* tSplit = TTS_map[triId];
-        const Topology::Triangle& theTri = triangles[triId];
-        TriangleSubdivider* subdivider = new TriangleSubdivider(triId, theTri);
-        sofa::type::fixed_array<sofa::type::Vec3, 3> points = { x[theTri[0]], x[theTri[1]], x[theTri[2]] };
-
-        for (auto pta : PTAs)
-            subdivider->addPoint(pta);
-
-        m_subviders.push_back(subdivider);
-        subdivider->subdivide(points);
+        ptA = type::toVec3(m_geometryAlgorithms->computeTriangleCenter(triA));
+        ptB = type::toVec3(m_geometryAlgorithms->computeTriangleCenter(triB));
+        d_cutPointA.setValue(ptA);
+        d_cutPointB.setValue(ptB);
     }
 
-    
-    // split path here
-    
-    // create the list of new triangles around the inside path
-    std::map < Topology::PointID, type::vector<TriangleToAdd*> > TTA_map;
-    std::map < Topology::PointID, Topology::PointID> cloneMap;
-    for (auto triSub : m_subviders)
+    const auto pointsToAdd = m_geometryAlgorithms->computeIncisionPath(ptA, ptB, triA, triB, d_snapThreshold.getValue(), d_snapThresholdBorder.getValue());
+    if (pointsToAdd.empty())
     {
-        const type::vector<TriangleToAdd*>& TTAS = triSub->getTrianglesToAdd();
-        const type::vector<std::shared_ptr<PointToAdd>>& PTAS = triSub->getPointsToAdd();
-        for (unsigned int i = 0; i < TTAS.size(); ++i)
-        {
-            Topology::Triangle newTri = TTAS[i]->m_triangle;
-            for (unsigned int j = 0; j < PTAS.size(); ++j)
-            {
-                if (PTAS[j]->getAncestorType() == sofa::geometry::ElementType::TRIANGLE)
-                    continue;
-
-                Topology::PointID idNewPoint = PTAS[j]->getIdPoint();
-                cloneMap[idNewPoint] = PTAS[j]->getIdClone();
-                for (unsigned int k = 0; k < 3; ++k)
-                {
-                    if (newTri[k] == idNewPoint)
-                    {
-                        type::vector<TriangleToAdd*> tris = TTA_map[idNewPoint];
-                        tris.push_back(TTAS[i]);
-                        TTA_map[idNewPoint] = tris;
-                        break;
-                    }
-                }
-            }
-        }
+        msg_error() << "processCut: no incision path from " << ptA << " in triangle " << triA << " to " << ptB << " in triangle " << triB;
+        return;
     }
 
-    const sofa::type::Vec3 AB = x[theTris[0][1]] - x[theTris[0][0]];
-    const sofa::type::Vec3 AC = x[theTris[0][2]] - x[theTris[0][0]];
-    const sofa::type::Vec3 triNorm = AB.cross(AC);
-    const sofa::type::Vec3 cutPath = ptB - ptA;
-
-    for (auto it = TTA_map.begin(); it != TTA_map.end(); ++it)
-    {
-        const type::vector<TriangleToAdd*>& TTAS = it->second;
-        Topology::PointID idClone = cloneMap[it->first];
-        for (unsigned int i = 0; i < TTAS.size(); ++i)
-        {
-            TriangleToAdd* TTA = TTAS[i];
-
-            const sofa::type::fixed_array<sofa::type::Vec3, 3>& triCoords = TTA->m_triCoords;
-            sofa::type::Vec3 m_gravityCenter = (triCoords[0] + triCoords[1] + triCoords[2]) / 3;
-            sofa::type::Vec3 triCutNorm = cutPath.cross(m_gravityCenter - ptA);
-            SReal dotValue = triCutNorm * triNorm;
-
-            if (dotValue < 0)
-            {
-                TTA->isUp = false;
-                for (unsigned int j = 0; j < 3; ++j)
-                {
-                    if (TTA->m_triangle[j] == it->first)
-                        TTA->m_triangle[j] = idClone;
-                } 
-            }
-            else
-                TTA->isUp = true;
-        }
-    }
-
-    std::cout << "triangles_list: " << triangles_list << std::endl;
-    std::cout << "edges_list: " << edges_list << std::endl;
-    std::cout << "coords_list: " << coords_list << std::endl;
-
-    processSubdividers();
+    m_geometryAlgorithms->InciseAlongPath(ptA, ptB, triA, triB, pointsToAdd);
+    m_topoModifier->notifyEndingEvent();
+    msg_info() << "processCut: " << pointsToAdd.size() << " points on the path, " << m_topoContainer->getNbPoints() << " points and " << m_topoContainer->getNbTriangles() << " triangles after the cut.";
 }
 
 
@@ -610,6 +471,11 @@ void TriangleCuttingController<DataTypes>::handleEvent(sofa::core::objectmodel::
         {
             processCut();
         }
+    }
+    else if (dynamic_cast<sofa::simulation::AnimateEndEvent*>(event) && d_performCut.getValue())
+    {
+        d_performCut.setValue(false);
+        processCut();
     }
 
 }

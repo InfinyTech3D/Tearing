@@ -82,7 +82,7 @@ public:
     Data < unsigned int > d_triAID;
     Data < unsigned int > d_triBID;
 
-    /// Bool to perform a cut at the current timestep
+    /// Bool to perform a cut at the end of the current timestep, reset after the cut
     Data <bool> d_performCut;
 
     Data <Vec3> d_cutPointA; ///< First plan point position
@@ -91,6 +91,10 @@ public:
 
     /// Bool to draw cut plan and intersection
     Data <bool> d_drawDebugCut;
+
+    /// Snapping thresholds given to computeIncisionPath, 1 for no snapping
+    Data <SReal> d_snapThreshold;
+    Data <SReal> d_snapThresholdBorder;
 
 protected:
     sofa::component::statecontainer::MechanicalObject<DataTypes>* m_state = nullptr;
