@@ -180,8 +180,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_1Node(const TriangleI
         _coefs.push_back(0.3333);
     }
 
-    Topology::PointID uniqID = getUniqueId(theTri[0], theTri[1], theTri[2]);
-    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
+    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
     m_pointsToAdd.push_back(PTA);
 
     TriangleSubdivider* subdivider = new TriangleSubdivider(triId, theTri);
@@ -205,8 +204,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_1Edge(const TriangleI
     _ancestors.push_back(theTri[pAId]); _coefs.push_back(0.5);
     _ancestors.push_back(theTri[pBId]); _coefs.push_back(0.5);
 
-    Topology::PointID uniqID = getUniqueId(theTri[pAId], theTri[pBId]);
-    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
+    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
     m_pointsToAdd.push_back(PTA);
 
     TriangleSubdivider* subdivider = new TriangleSubdivider(triId, theTri);
@@ -231,8 +229,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_2Edge(const TriangleI
         _ancestors.push_back(theEdge[0]); _coefs.push_back(0.5);
         _ancestors.push_back(theEdge[1]); _coefs.push_back(0.5);
 
-        Topology::PointID uniqID = getUniqueId(theEdge[0], theEdge[1]);
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
+        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
         m_pointsToAdd.push_back(PTA);
         subdivider->addPoint(PTA);
         nbrPoints++;
@@ -256,8 +253,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_3Edge(const TriangleI
         _ancestors.push_back(theTri[(i + 1) % 3]);
         _coefs.push_back(0.5);
 
-        Topology::PointID uniqID = getUniqueId(_ancestors[0], _ancestors[1]);
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
+        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
         m_pointsToAdd.push_back(PTA);
         subdivider->addPoint(PTA);
         nbrPoints++;
@@ -282,8 +278,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_2Node(const TriangleI
         _coefs1.push_back(0.3333);
     }
 
-    Topology::PointID uniqID1 = getUniqueId(theTri[0], theTri[1], theTri[2]);
-    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID1, nbrPoints, _ancestors1, _coefs1);
+    std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors1, _coefs1);
     m_pointsToAdd.push_back(PTA);
     subdivider->addPoint(PTA);
     nbrPoints++;
@@ -297,8 +292,7 @@ void TriangleCuttingController<DataTypes>::test_subdivider_2Node(const TriangleI
     _ancestors2.push_back(theTri[pAId]); _coefs2.push_back(0.5);
     _ancestors2.push_back(theTri[pBId]); _coefs2.push_back(0.5);
 
-    Topology::PointID uniqID2 = getUniqueId(theTri[pAId], theTri[pBId]);
-    std::shared_ptr<PointToAdd> PTA1 = std::make_shared<PointToAdd>(uniqID2, nbrPoints, _ancestors2, _coefs2);
+    std::shared_ptr<PointToAdd> PTA1 = std::make_shared<PointToAdd>(nbrPoints, _ancestors2, _coefs2);
     m_pointsToAdd.push_back(PTA1);
     subdivider->addPoint(PTA1);
     nbrPoints++;
@@ -336,8 +330,7 @@ void TriangleCuttingController<DataTypes>::computeNeighboorhoodTable(const sofa:
         const Topology::Edge& edge = edges[edgeId];
         _ancestors[0] = edge[0];
         _ancestors[1] = edge[1];
-        Topology::PointID uniqID = getUniqueId(_ancestors[0], _ancestors[1]);
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
+        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
         m_pointsToAdd.push_back(PTA);
         nbrPoints++;
 
@@ -380,13 +373,13 @@ void TriangleCuttingController<DataTypes>::processSubdividers()
 
     for (auto ptA : m_pointsToAdd)
     {
-        _ancestors.push_back(ptA->m_ancestors);
-        _baryCoefs.push_back(ptA->m_coefs);
+        _ancestors.push_back(ptA->getAncestors());
+        _baryCoefs.push_back(ptA->getCoefs());
 
-        if (ptA->m_idClone != sofa::InvalidID)
+        if (ptA->getIdClone() != sofa::InvalidID)
         {
-            _ancestors.push_back(ptA->m_ancestors);
-            _baryCoefs.push_back(ptA->m_coefs);
+            _ancestors.push_back(ptA->getAncestors());
+            _baryCoefs.push_back(ptA->getCoefs());
         }
     }
 
@@ -473,9 +466,7 @@ void TriangleCuttingController<DataTypes>::processCut()
         }
         std::cout << "triIds[i]: " << triIds[i] << std::endl;
         std::cout << "theTris[i]: " << theTris[i] << std::endl;
-        Topology::PointID uniqID = getUniqueId(theTris[i][0], theTris[i][1]) + theTris[i][2];
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
-        PTA->m_ancestorType = sofa::geometry::ElementType::TRIANGLE;
+        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
         m_pointsToAdd.push_back(PTA);
         nbrPoints++;
 
@@ -499,10 +490,8 @@ void TriangleCuttingController<DataTypes>::processCut()
         _coefs.push_back(coords_list[i]);  // use them as weights if W == 1 -> point is on vertex.
         _coefs.push_back(1.0 - coords_list[i]);
 
-        Topology::PointID uniqID = getUniqueId(_ancestors[0], _ancestors[1]);
-        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(uniqID, nbrPoints, _ancestors, _coefs);
-        PTA->m_ancestorType = sofa::geometry::ElementType::EDGE;
-        PTA->m_idClone = nbrPoints + 1;
+        std::shared_ptr<PointToAdd> PTA = std::make_shared<PointToAdd>(nbrPoints, _ancestors, _coefs);
+        PTA->updatePointIDForDuplication(true);
         m_pointsToAdd.push_back(PTA);
         nbrPoints = nbrPoints + 2;
 
@@ -548,11 +537,11 @@ void TriangleCuttingController<DataTypes>::processCut()
             Topology::Triangle newTri = TTAS[i]->m_triangle;
             for (unsigned int j = 0; j < PTAS.size(); ++j)
             {
-                if (PTAS[j]->m_ancestorType == sofa::geometry::ElementType::TRIANGLE)
+                if (PTAS[j]->getAncestorType() == sofa::geometry::ElementType::TRIANGLE)
                     continue;
 
-                Topology::PointID idNewPoint = PTAS[j]->m_idPoint;
-                cloneMap[idNewPoint] = PTAS[j]->m_idClone;
+                Topology::PointID idNewPoint = PTAS[j]->getIdPoint();
+                cloneMap[idNewPoint] = PTAS[j]->getIdClone();
                 for (unsigned int k = 0; k < 3; ++k)
                 {
                     if (newTri[k] == idNewPoint)
