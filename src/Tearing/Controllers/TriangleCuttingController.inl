@@ -480,7 +480,7 @@ void TriangleCuttingController<DataTypes>::handleEvent(sofa::core::objectmodel::
         {
             doTest();
         }
-        else if (ev->getKey() == 'F')
+        else if (ev->getKey() == 'C')
         {
             processCut();
         }
