@@ -74,6 +74,8 @@ protected:
     void processSubdividers();
 
     void processCut();
+    /// Point of triangle @param triId at the same barycentric coordinates as @param restPoint in rest position
+    Vec3 restToCurrentPosition(TriangleID triId, const Vec3& restPoint) const;
     void clearBuffers();
 
 public:
@@ -95,6 +97,11 @@ public:
     Data <SReal> d_drawPathPointRadius;
 
     /// Snapping thresholds given to computeIncisionPath, 1 for no snapping
+    /// cutPointA and cutPointB are in rest position, moved with triAID and triBID at the cut time
+    Data <bool> d_cutPointsInRestPosition;
+    /// If positive, perform the cut once at the end of the time step reaching this time
+    Data <SReal> d_cutTime;
+
     Data <SReal> d_snapThreshold;
     Data <SReal> d_snapThresholdBorder;
 
@@ -111,6 +118,8 @@ protected:
     type::vector< std::shared_ptr<PointToAdd> > m_pointsToAdd;
     /// Positions of the points of the last cut path, for drawing
     std::vector<Vec3> m_pathPoints;
+    /// The cut at cutTime has been performed
+    bool m_isCutTimeDone = false;
 };
 
 

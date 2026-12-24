@@ -44,6 +44,8 @@ TriangleCuttingController<DataTypes>::TriangleCuttingController()
     , d_cutDirection(initData(&d_cutDirection, Vec3(0.0, -1.0, 0.0), "cutDir", "(default=[0, -1, 0])"))
     , d_drawDebugCut(initData(&d_drawDebugCut, false, "drawDebugCut", "draw Debug Cut infos"))
     , d_drawPathPointRadius(initData(&d_drawPathPointRadius, SReal(0.1), "drawPathPointRadius", "radius of the spheres drawn at the cut path points"))
+    , d_cutPointsInRestPosition(initData(&d_cutPointsInRestPosition, false, "cutPointsInRestPosition", "cutPointA and cutPointB are given in rest position and moved with triangles triAID and triBID at the cut time"))
+    , d_cutTime(initData(&d_cutTime, SReal(-1.0), "cutTime", "if positive, perform the cut once at the end of the time step reaching this simulation time"))
     , d_snapThreshold(initData(&d_snapThreshold, SReal(1.0), "snapThreshold", "edge coefficient above which a path point snaps on a vertex, 1 for no snapping"))
     , d_snapThresholdBorder(initData(&d_snapThresholdBorder, SReal(1.0), "snapThresholdBorder", "same for the cut end points, 1 for no snapping"))
 {
@@ -420,6 +422,24 @@ void TriangleCuttingController<DataTypes>::processSubdividers()
 
 
 template <class DataTypes>
+Vec3 TriangleCuttingController<DataTypes>::restToCurrentPosition(TriangleID triId, const Vec3& restPoint) const
+{
+    const Triangle& tri = m_topoContainer->getTriangle(triId);
+    sofa::helper::ReadAccessor<VecCoord> x0 = m_state->read(sofa::core::vec_id::read_access::restPosition)->getValue();
+    sofa::helper::ReadAccessor<VecCoord> x = m_state->read(sofa::core::vec_id::read_access::position)->getValue();
+
+    // barycentric coordinates of restPoint projected in the rest triangle
+    const Vec3 a = type::toVec3(x0[tri[0]]), b = type::toVec3(x0[tri[1]]), c = type::toVec3(x0[tri[2]]);
+    const Vec3 ab = b - a, ac = c - a, ap = restPoint - a;
+    const SReal d00 = ab * ab, d01 = ab * ac, d11 = ac * ac, d20 = ap * ab, d21 = ap * ac;
+    const SReal denom = d00 * d11 - d01 * d01;
+    const SReal v = (d11 * d20 - d01 * d21) / denom;
+    const SReal w = (d00 * d21 - d01 * d20) / denom;
+
+    return type::toVec3(x[tri[0]]) * (1 - v - w) + type::toVec3(x[tri[1]]) * v + type::toVec3(x[tri[2]]) * w;
+}
+
+template <class DataTypes>
 void TriangleCuttingController<DataTypes>::processCut()
 {
     if (m_topoContainer == nullptr || m_geometryAlgorithms == nullptr || m_state == nullptr)
@@ -437,7 +457,12 @@ void TriangleCuttingController<DataTypes>::processCut()
     // cut points default to the centers of triA and triB
     Vec3 ptA = d_cutPointA.getValue();
     Vec3 ptB = d_cutPointB.getValue();
-    if (ptA == ptB)
+    if (ptA != ptB && d_cutPointsInRestPosition.getValue())
+    {
+        ptA = restToCurrentPosition(triA, ptA);
+        ptB = restToCurrentPosition(triB, ptB);
+    }
+    else if (ptA == ptB)
     {
         ptA = type::toVec3(m_geometryAlgorithms->computeTriangleCenter(triA));
         ptB = type::toVec3(m_geometryAlgorithms->computeTriangleCenter(triB));
@@ -488,6 +513,12 @@ void TriangleCuttingController<DataTypes>::handleEvent(sofa::core::objectmodel::
     else if (dynamic_cast<sofa::simulation::AnimateEndEvent*>(event) && d_performCut.getValue())
     {
         d_performCut.setValue(false);
+        processCut();
+    }
+    else if (auto* ev = dynamic_cast<sofa::simulation::AnimateEndEvent*>(event); ev && d_cutTime.getValue() >= 0 && !m_isCutTimeDone
+        && this->getContext()->getTime() >= d_cutTime.getValue() - ev->getDt() * 0.5)
+    {
+        m_isCutTimeDone = true;
         processCut();
     }
 
