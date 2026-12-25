@@ -74,6 +74,8 @@ protected:
     void processSubdividers();
 
     void processCut();
+    /// Point of triangle @param triId at the same barycentric coordinates as @param restPoint in rest position
+    Vec3 restToCurrentPosition(TriangleID triId, const Vec3& restPoint) const;
     void clearBuffers();
 
 public:
@@ -82,7 +84,7 @@ public:
     Data < unsigned int > d_triAID;
     Data < unsigned int > d_triBID;
 
-    /// Bool to perform a cut at the current timestep
+    /// Bool to perform a cut at the end of the current timestep, reset after the cut
     Data <bool> d_performCut;
 
     Data <Vec3> d_cutPointA; ///< First plan point position
@@ -91,6 +93,17 @@ public:
 
     /// Bool to draw cut plan and intersection
     Data <bool> d_drawDebugCut;
+    /// Radius of the spheres drawn at the cut path points
+    Data <SReal> d_drawPathPointRadius;
+
+    /// Snapping thresholds given to computeIncisionPath, 1 for no snapping
+    /// cutPointA and cutPointB are in rest position, moved with triAID and triBID at the cut time
+    Data <bool> d_cutPointsInRestPosition;
+    /// If positive, perform the cut once at the end of the time step reaching this time
+    Data <SReal> d_cutTime;
+
+    Data <SReal> d_snapThreshold;
+    Data <SReal> d_snapThresholdBorder;
 
 protected:
     sofa::component::statecontainer::MechanicalObject<DataTypes>* m_state = nullptr;
@@ -103,6 +116,10 @@ protected:
 
     type::vector< TriangleSubdivider*> m_subviders;
     type::vector< std::shared_ptr<PointToAdd> > m_pointsToAdd;
+    /// Positions of the points of the last cut path, for drawing
+    std::vector<Vec3> m_pathPoints;
+    /// The cut at cutTime has been performed
+    bool m_isCutTimeDone = false;
 };
 
 
